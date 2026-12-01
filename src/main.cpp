@@ -3,6 +3,7 @@
 
 #include "T12Config.h"
 #include <T12Iot.h>
+#include <T12M5UI.h>
 
 constexpr const char *APP_NAME = "T12M5App";
 
@@ -11,12 +12,13 @@ constexpr const char *APP_NAME = "T12M5App";
 #endif
 
 T12App app;
+T12M5UI m5ui;
 
 /* === Main Application Screen (inherits T12AppScreen) === */
 class MyMonitorScreen : public T12AppScreen
 {
 public:
-  MyMonitorScreen() : T12AppScreen("Dashboard") {}
+  MyMonitorScreen() : T12AppScreen(m5ui, "Dashboard") {}
 
   void onUpdate(T12App &a) override
   {
@@ -25,7 +27,7 @@ public:
     {
       _lastSample = millis();
 
-      // Simulated sensor readings (replace with real I2C/GPIO sensors)
+      // Simulated sensor readings (will be replaced by T12Sensors next)
       _lastTemp = 22.5f + (random(-20, 20) / 10.0f);
       _lastHum = 55.0f + (random(-50, 50) / 10.0f);
 
@@ -39,30 +41,33 @@ public:
   }
 
 protected:
-  void drawBody(T12App &a, M5GFX &lcd) override
+  void drawBody(T12App &a, LovyanGFX &gfx) override
   {
-    lcd.drawRoundRect(12, 34, 296, 152, 8, TFT_DARKGREY);
+    int w = gfx.width();
+    int boxH = footerBtnY(gfx) - 14;
 
-    lcd.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
-    lcd.setTextSize(1);
-    lcd.setCursor(24, 46);
-    lcd.printf("Device: %s | IP: %s",
+    gfx.drawRoundRect(10, 6, w - 20, boxH, 8, TFT_DARKGREY);
+
+    gfx.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
+    gfx.setTextSize(1);
+    gfx.setCursor(20, 16);
+    gfx.printf("Device: %s | IP: %s",
                a.config.system().getString("device_name", "Core2").c_str(),
                a.net.ipString().c_str());
 
-    lcd.setTextColor(TFT_CYAN, TFT_BLACK);
-    lcd.setTextSize(2);
-    lcd.setCursor(24, 76);
-    lcd.printf("Temp:     %.1f C", _lastTemp);
+    gfx.setTextColor(TFT_CYAN, TFT_BLACK);
+    gfx.setTextSize(titleTextSize(gfx));
+    gfx.setCursor(20, 44);
+    gfx.printf("Temp:     %.1f C", _lastTemp);
 
-    lcd.setTextColor(TFT_GREEN, TFT_BLACK);
-    lcd.setCursor(24, 110);
-    lcd.printf("Humidity: %.1f %%", _lastHum);
+    gfx.setTextColor(TFT_GREEN, TFT_BLACK);
+    gfx.setCursor(20, 76);
+    gfx.printf("Humidity: %.1f %%", _lastHum);
 
-    lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-    lcd.setTextSize(1);
-    lcd.setCursor(24, 152);
-    lcd.printf("Interval: %us | SD Free: %llu MB",
+    gfx.setTextColor(TFT_YELLOW, TFT_BLACK);
+    gfx.setTextSize(1);
+    gfx.setCursor(20, boxH - 14);
+    gfx.printf("Interval: %us | SD Free: %llu MB",
                a.config.section("sensors").getUInt("sample_interval_sec", 5),
                a.storage.freeMB());
   }
@@ -77,34 +82,34 @@ private:
 class MySensorDetailScreen : public T12CustomScreen
 {
 public:
-  MySensorDetailScreen() : T12CustomScreen("Sensor Details", "app") {}
+  MySensorDetailScreen() : T12CustomScreen(m5ui, "Sensor Details", "app") {}
 
 protected:
-  void drawCustom(T12App &a, M5GFX &lcd) override
+  void drawCustom(T12App &app, LovyanGFX &gfx) override
   {
-    lcd.setTextColor(TFT_WHITE, TFT_BLACK);
-    lcd.setTextSize(2);
-    lcd.setCursor(16, 42);
-    lcd.println("System & Sensor Info");
+    gfx.setTextColor(TFT_WHITE, TFT_BLACK);
+    gfx.setTextSize(2);
+    gfx.setCursor(16, 42);
+    gfx.println("System & Sensor Info");
 
-    lcd.setTextSize(1);
-    lcd.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
-    lcd.setCursor(16, 78);
-    lcd.printf("Wi-Fi RSSI: %d dBm", a.net.rssi());
-    lcd.setCursor(16, 98);
-    lcd.printf("Local Time: %s", a.net.nowString().c_str());
-    lcd.setCursor(16, 118);
-    lcd.printf("OTA Repo:   %s/%s",
-               a.config.ota().getString("owner").c_str(),
-               a.config.ota().getString("repo").c_str());
-    lcd.setCursor(16, 138);
-    lcd.printf("SD Mounted: %s", a.storage.isMounted() ? "Yes" : "No");
+    gfx.setTextSize(1);
+    gfx.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
+    gfx.setCursor(16, 78);
+    gfx.printf("Wi-Fi RSSI: %d dBm", app.net.rssi());
+    gfx.setCursor(16, 98);
+    gfx.printf("Local Time: %s", app.net.nowString().c_str());
+    gfx.setCursor(16, 118);
+    gfx.printf("OTA Repo:   %s/%s",
+               app.config.ota().getString("owner").c_str(),
+               app.config.ota().getString("repo").c_str());
+    gfx.setCursor(16, 138);
+    gfx.printf("SD Mounted: %s", app.storage.isMounted() ? "Yes" : "No");
   }
 };
 
-T12OtaScreen otaScreen("title");
-T12TitleScreen titleScreen(APP_NAME, FW_VERSION, "M5Stack Core2 IoT Template");
-T12SetupScreen setupScreen("app");
+T12OtaScreen otaScreen(m5ui, "title");
+T12TitleScreen titleScreen(m5ui, APP_NAME, FW_VERSION, "M5Stack Core2 IoT Template");
+T12SetupScreen setupScreen(m5ui, "app");
 MyMonitorScreen appScreen;
 MySensorDetailScreen customScreen;
 
@@ -133,18 +138,18 @@ void setup()
     T12ReleaseInfo rel = a.checkForUpdate();
     otaScreen.setNextScreen("setup");
     otaScreen.setReleaseInfo(rel);
-    a.ui.setScreen("ota", a); });
+    m5ui.setScreen("ota", a); });
 
   // Wire up screen navigation targets
   titleScreen.setTargets("app", "setup");
   appScreen.setNavTargets("setup", "Setup", "custom", "Details");
 
   // Register all screens with T12M5UI
-  app.ui.registerScreen("ota", &otaScreen);
-  app.ui.registerScreen("title", &titleScreen);
-  app.ui.registerScreen("setup", &setupScreen);
-  app.ui.registerScreen("app", &appScreen);
-  app.ui.registerScreen("custom", &customScreen);
+  m5ui.registerScreen("ota", &otaScreen);
+  m5ui.registerScreen("title", &titleScreen);
+  m5ui.registerScreen("setup", &setupScreen);
+  m5ui.registerScreen("app", &appScreen);
+  m5ui.registerScreen("custom", &customScreen);
 
   // Check GitHub Releases at boot if Wi-Fi is up and auto_check is enabled
   if (app.net.isConnected() && app.config.ota().getBool("auto_check", true))
@@ -154,15 +159,16 @@ void setup()
     {
       otaScreen.setNextScreen("title");
       otaScreen.setReleaseInfo(rel);
-      app.ui.setScreen("ota", app);
+      m5ui.setScreen("ota", app);
       return;
     }
   }
 
-  app.ui.setScreen("title", app);
+  m5ui.setScreen("title", app);
 }
 
 void loop()
 {
   app.update();
+  m5ui.update(app);
 }
