@@ -1,0 +1,47 @@
+name: Build and Release Core2 Firmware
+
+on:
+    push:
+        tags:
+            - "v*.*.*"
+
+permissions:
+    contents: write
+
+jobs:
+    build-and-release:
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v4
+
+            - name: Set up Python
+              uses: actions/setup-python@v5
+              with:
+                  python-version: "3.11"
+
+            - name: Cache PlatformIO
+              uses: actions/cache@v4
+              with:
+                  path: |
+                      ~/.cache/pip
+                      ~/.platformio/.cache
+                      ~/.platformio/packages
+                      ~/.platformio/platforms
+                  key: ${{ runner.os }}-pio-${{ hashFiles('platformio.ini') }}
+                  restore-keys: |
+                      ${{ runner.os }}-pio-
+
+            - name: Install PlatformIO
+              run: pip install -U platformio
+
+            - name: Build firmware
+              env:
+                  PLATFORMIO_BUILD_FLAGS: '-DFW_VERSION=\"${{ github.ref_name }}\"'
+              run: pio run
+
+            - name: Create GitHub Release
+              uses: softprops/action-gh-release@v2
+              with:
+                  files: .pio/build/T12M5App-core2/firmware.bin
+                  generate_release_notes: true
